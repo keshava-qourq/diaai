@@ -7,7 +7,18 @@ _No routes found._
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
-_Code matches the designed API._
+**Designed but missing:**
+
+- GET /events/{id}/sources
+- GET /ingestion/report
+- GET /patients
+- GET /patients/{id}/case-summary
+- GET /patients/{id}/timeline
+- POST /auth/login
+- POST /auth/logout
+- POST /ingestion/run
+- POST /patients/{id}/narrative:generate
+- POST /patients/{id}/rules/replay
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->

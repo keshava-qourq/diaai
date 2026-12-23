@@ -2,6 +2,477 @@
 openapi: 3.1.0
 info:
   title: diaAI
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate a demo account and start a server-side session. Returns
+        an opaque bearer token in the response body for the
+      description: 'Authenticate a demo account and start a server-side session. Returns
+        an opaque bearer token in the response body for the frontend to store and
+        send as Authorization: Bearer.'
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '{ token, role, expires_at }'
+  /auth/logout:
+    post:
+      summary: Revoke the current session token on the server.
+      description: Revoke the current session token on the server.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: empty
+      responses:
+        '200':
+          description: '{ revoked: true }'
+      security:
+      - bearerAuth: []
+  /events/{id}/sources:
+    get:
+      summary: 'Drill-down: return the underlying source records for an event with
+        their provenance, both sources shown for a merged eve'
+      description: 'Drill-down: return the underlying source records for an event
+        with their provenance, both sources shown for a merged event.'
+      operationId: get_events_id_sources
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '[ { source_resource_id, resource_type, source_system, provenance,
+            resource_date } ]'
+      security:
+      - bearerAuth: []
+  /ingestion/report:
+    get:
+      summary: Return the latest ingestion report with validation failures, unlinked
+        claims, unmapped codes and mapping coverage.
+      description: Return the latest ingestion report with validation failures, unlinked
+        claims, unmapped codes and mapping coverage.
+      operationId: get_ingestion_report
+      parameters: []
+      responses:
+        '200':
+          description: IngestionReport
+      security:
+      - bearerAuth: []
+  /ingestion/run:
+    post:
+      summary: Trigger loading of the fixed synthetic dataset v0.1 (parse, validate,
+        link, normalize, dedup).
+      description: Trigger loading of the fixed synthetic dataset v0.1 (parse, validate,
+        link, normalize, dedup).
+      operationId: post_ingestion_run
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ dataset_version }'
+      responses:
+        '200':
+          description: '{ run_id, status }'
+      security:
+      - bearerAuth: []
+  /patients:
+    get:
+      summary: List loaded synthetic patients, each with current tier and a one-line
+        reason.
+      description: List loaded synthetic patients, each with current tier and a one-line
+        reason.
+      operationId: get_patients
+      parameters: []
+      responses:
+        '200':
+          description: '[ { id, synth_identifier, tier, one_line_reason } ]'
+      security:
+      - bearerAuth: []
+  /patients/{id}/case-summary:
+    get:
+      summary: 'Return the one-page case summary: risk tier, top evidence items with
+        date and source, criteria met and unmet, suggested '
+      description: 'Return the one-page case summary: risk tier, top evidence items
+        with date and source, criteria met and unmet, suggested workup, and the verified
+        cited narrative.'
+      operationId: get_patients_id_case_summary
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ tier, evidence[], criteria_met[], criteria_unmet[], suggested_workup[],
+            narrative }'
+      security:
+      - bearerAuth: []
+  /patients/{id}/narrative:generate:
+    post:
+      summary: 'Retrieve the patient''s own evidence via pgvector, generate a cited
+        narrative with Claude, verify citations, and persist '
+      description: Retrieve the patient's own evidence via pgvector, generate a cited
+        narrative with Claude, verify citations, and persist only the approved narrative.
+      operationId: post_patients_id_narrative_generate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: empty
+      responses:
+        '200':
+          description: '{ narrative, verified, rejected_sentences[] }'
+      security:
+      - bearerAuth: []
+  /patients/{id}/rules/replay:
+    post:
+      summary: Run the rules engine as of a chosen date using only prior events, and
+        report tier plus the earliest Moderate flag date.
+      description: Run the rules engine as of a chosen date using only prior events,
+        and report tier plus the earliest Moderate flag date.
+      operationId: post_patients_id_rules_replay
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ as_of }'
+      responses:
+        '200':
+          description: '{ as_of, tier, criteria_met[], criteria_unmet[], earliest_flag_date,
+            rules_version, data_version }'
+      security:
+      - bearerAuth: []
+  /patients/{id}/timeline:
+    get:
+      summary: Return the patient's merged events with provenance tags, filterable
+        by source, specialty and body system.
+      description: Return the patient's merged events with provenance tags, filterable
+        by source, specialty and body system.
+      operationId: get_patients_id_timeline
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '[ { event_id, event_date, concept_display, provenance, specialty,
+            body_system, is_merged } ]'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    patient:
+      type: object
+      properties:
+        id:
+          type: string
+        synth_identifier:
+          type: string
+        sex:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        is_hero_persona:
+          type: boolean
+      required:
+      - id
+      - synth_identifier
+      - is_hero_persona
+    source_resource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        resource_type:
+          type: string
+        source_system:
+          type: string
+        encounter_ref:
+          type: string
+        raw_json:
+          type: string
+        validation_status:
+          type: string
+        is_unlinked:
+          type: boolean
+        resource_date:
+          type: string
+          format: date
+      required:
+      - id
+      - resource_type
+      - source_system
+      - raw_json
+      - validation_status
+      - is_unlinked
+    event:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        concept_code:
+          type: string
+        concept_display:
+          type: string
+        source_code_system:
+          type: string
+        source_code:
+          type: string
+        event_date:
+          type: string
+          format: date
+        provenance:
+          type: string
+        specialty:
+          type: string
+        body_system:
+          type: string
+        is_merged:
+          type: boolean
+        is_unmapped:
+          type: boolean
+      required:
+      - id
+      - patient_id
+      - source_code_system
+      - source_code
+      - event_date
+      - provenance
+      - is_merged
+      - is_unmapped
+    event_source:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        source_resource_id:
+          type: string
+          format: uuid
+        citation_label:
+          type: string
+      required:
+      - id
+      - event_id
+      - source_resource_id
+    event_embedding:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        content:
+          type: string
+        embedding:
+          type: string
+      required:
+      - id
+      - event_id
+      - patient_id
+      - content
+      - embedding
+    tier_result:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        as_of_date:
+          type: string
+          format: date
+        tier:
+          type: string
+        one_line_reason:
+          type: string
+        criteria_met:
+          type: string
+        criteria_unmet:
+          type: string
+        suggested_workup:
+          type: string
+        earliest_flag_date:
+          type: string
+          format: date
+        rules_version:
+          type: string
+        data_version:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - patient_id
+      - as_of_date
+      - tier
+      - one_line_reason
+      - criteria_met
+      - criteria_unmet
+      - rules_version
+      - data_version
+      - created_at
+    narrative:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        tier_result_id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        citations:
+          type: string
+        rejected_sentences:
+          type: string
+        verified:
+          type: boolean
+        llm_model:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - patient_id
+      - content
+      - citations
+      - verified
+      - llm_model
+      - created_at
+    ingestion_report:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+        dataset_version:
+          type: string
+        resources_loaded:
+          type: integer
+        validation_failures:
+          type: string
+        unlinked_claims:
+          type: string
+        unmapped_codes:
+          type: string
+        mapping_coverage:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - run_id
+      - dataset_version
+      - resources_loaded
+      - validation_failures
+      - unlinked_claims
+      - unmapped_codes
+      - mapping_coverage
+      - created_at
+    app_user:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          type: string
+        password_hash:
+          type: string
+        is_active:
+          type: boolean
+      required:
+      - id
+      - email
+      - role
+      - password_hash
+      - is_active
+    session:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked:
+          type: boolean
+      required:
+      - id
+      - user_id
+      - token
+      - created_at
+      - expires_at
+      - revoked
